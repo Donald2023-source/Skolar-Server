@@ -6,31 +6,53 @@ import { hashPassword } from "../../utils/passwordUtils";
 const prisma = new PrismaClient();
 const password = process.env.DEFAULT_PASSWORD!;
 class TeacherService {
-  async createTeacher(data: AddTeacherInputType) {
-    const { firstName, lastName, email, organizationId } = data;
+  async createTeacher(data: AddTeacherInputType, organizationId: number) {
+    const { firstName, lastName, email } = data;
 
     const existingTeacher = await prisma.teacher.findUnique({
       where: { email },
     });
 
     if (existingTeacher) {
-      throw new Error("A user with this email already exists");
+      throw new Error("A teacher with this email already exists");
     }
 
-    const hashedPassword = await hashPassword(password);
+    const defaultPassword = "123456";
+    const hashedPassword = await hashPassword(defaultPassword);
 
-    const staffId = generateStaffId(organizationId);
+    const teacher = await prisma.$transaction(async (tx) => {
+      // 1. Get or create the organization's staff ID sequence
+      const sequence = await tx.staffIdSequence.upsert({
+        where: {
+          organizationId,
+        },
+        create: {
+          organizationId,
+          lastSequence: 1,
+        },
+        update: {
+          lastSequence: {
+            increment: 1,
+          },
+        },
+      });
 
-    const teacher = await prisma.teacher.create({
-      data: {
-        firstName,
-        lastName,
-        email,
-        password: hashedPassword,
-        staffId,
-        roleId: 2,
-        organizationId: Number(organizationId),
-      },
+      // 2. Generate the staff ID
+      const staffId = generateStaffId(sequence.lastSequence);
+
+      const newTeacher = await tx.teacher.create({
+        data: {
+          firstName,
+          lastName,
+          email,
+          password: hashedPassword,
+          staffId,
+          organizationId,
+          mustChangePassword: true,
+        },
+      });
+
+      return newTeacher;
     });
 
     return teacher;
@@ -40,27 +62,24 @@ class TeacherService {
     const teachers = await prisma.teacher.findMany({
       where: {
         organizationId,
-        roleId: 2,
       },
     });
-    return teachers;
+    return teachers.map(({ password, ...teacher }) => teacher);
   }
 
-  async getTeacherById(teacherId: number) {
-    const teacher = await prisma.teacher.findUnique({
-      where: { id: teacherId },
+  async getTeacherById(teacherId: number, organizationId: number) {
+    const teacher = await prisma.teacher.findMany({
+      where: { id: teacherId, organizationId: organizationId },
     });
     return teacher;
   }
 
-  async deleteTeacher(teacherId: number) {
+  async deleteTeacher(teacherId: number, organizationId: number) {
     const deletedTeacher = await prisma.teacher.delete({
-      where: { id: teacherId },
+      where: { id: teacherId, organizationId: organizationId },
     });
     return deletedTeacher;
   }
-
- 
 }
 
 export default new TeacherService();

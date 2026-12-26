@@ -13,7 +13,7 @@ router.post(
 );
 
 router.get(
-  "/:organizationId",
+  "/all",
   authenticateToken,
   requireRole("ORGANIZATION"),
   teacherController.getAllTeachers,

@@ -9,7 +9,7 @@ datasource db {
 }
 
 model Organization {
-  id        Int      @id @default(autoincrement())
+   id String @id @default(uuid()) @db.Uuid
   name      String
   email     String   @unique
   location  String
@@ -24,10 +24,12 @@ model Organization {
 
   teachers Teacher[]
   students Student[]
+
+  staffIdSequence StaffIdSequence?
 }
 
 model Teacher {
-  id        Int    @id @default(autoincrement())
+  id        String @id @default(uuid()) @db.Uuid
   firstName String
   lastName  String
   email     String   @unique
@@ -35,9 +37,6 @@ model Teacher {
   staffId   String
 
   mustChangePassword Boolean @default(true)
-
-  roleId Int
-  role   Role @relation(fields: [roleId], references: [id])
 
   organizationId Int
   organization   Organization @relation(fields: [organizationId], references: [id])
@@ -80,18 +79,6 @@ model Student {
   @@index([entryClassId])
 }
 
-model Role {
-  id          Int          @id @default(autoincrement())
-  name        String       @unique
-  teachers    Teacher[]
-  permissions Permission[]
-}
-
-model Permission {
-  id    Int    @id @default(autoincrement())
-  name  String @unique
-  roles Role[]
-}
 
 model SchoolClass {
   id   Int    @id @default(autoincrement())
@@ -148,4 +135,13 @@ enum EnrollmentStatus {
   COMPLETED
   TRANSFERRED
   WITHDRAWN
+}
+
+
+model StaffIdSequence {
+  id             Int @id @default(autoincrement())
+  organizationId Int @unique
+  lastSequence   Int @default(0)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
