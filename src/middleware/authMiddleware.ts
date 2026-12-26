@@ -1,16 +1,20 @@
-import { Request, Response, NextFunction } from "express";
+import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 
-const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key";
+const JWT_SECRET = process.env.JWT_SECRET;
 
-// Define the structure of our JWT payload
-interface JwtPayload {
-  userId: number;
-  role: string;
-  permissions: string[];
+if (!JWT_SECRET) {
+  throw new Error("JWT_SECRET is not configured");
 }
 
-// Extend the Express Request type to include our user property
+export type UserRole = "ORGANIZATION" | "TEACHER" | "STUDENT";
+
+interface JwtPayload {
+  userId: number;
+  organizationId: number;
+  role: UserRole;
+}
+
 declare global {
   namespace Express {
     interface Request {
@@ -19,31 +23,67 @@ declare global {
   }
 }
 
-/**
- * Middleware to authenticate the JWT token
- */
-export const authenticateToken = (req: Request, res: Response, next: NextFunction) => {
-  const authHeader = req.headers["authorization"];
-  const token = authHeader && authHeader.split(" ")[1];
-
-  if (!token) return res.status(401).json({ message: "No token provided" });
-
-  jwt.verify(token, JWT_SECRET, (err, decoded) => {
-    if (err) return res.status(403).json({ message: "Invalid token" });
-    req.user = decoded as JwtPayload;
-    next();
-  });
+const isUserRole = (role: unknown): role is UserRole => {
+  return role === "ORGANIZATION" || role === "TEACHER" || role === "STUDENT";
 };
 
-/**
- * Middleware to check if the user has the required permission
- * @param permission The permission to check for
- */
-export const requirePermission = (permission: string) => {
-  return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.user || !req.user.permissions.includes(permission)) {
-      return res.status(403).json({ message: "Permission denied" });
+export const authenticateToken = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  const token = req.cookies?.authToken;
+
+  if (!token) {
+    return res.status(401).json({
+      message: "Authentication required",
+    });
+  }
+
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET, {
+      algorithms: ["HS256"],
+    });
+
+    if (
+      typeof decoded === "string" ||
+      typeof decoded.userId !== "number" ||
+      typeof decoded.organizationId !== "number" ||
+      !isUserRole(decoded.role)
+    ) {
+      return res.status(401).json({
+        message: "Invalid token payload",
+      });
     }
+
+    req.user = {
+      userId: decoded.userId,
+      organizationId: decoded.organizationId,
+      role: decoded.role,
+    };
+
+    next();
+  } catch {
+    return res.status(401).json({
+      message: "Invalid or expired token",
+    });
+  }
+};
+
+export const requireRole = (...roles: UserRole[]) => {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.user) {
+      return res.status(401).json({
+        message: "Authentication required",
+      });
+    }
+
+    if (!roles.includes(req.user.role)) {
+      return res.status(403).json({
+        message: "Permission denied",
+      });
+    }
+
     next();
   };
 };
