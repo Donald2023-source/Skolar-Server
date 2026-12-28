@@ -109,26 +109,9 @@ class AuthController {
     });
   };
 
-  getOrganization = async (req: Request, res: Response): Promise<void> => {
-    try {
-      const organizationId = req.user!.organizationId;
+ 
 
-      const organization =
-        await this.authService.getOrganizationProfile(String(organizationId));
-      console.log("Organization profile retrieved:", organization);
-
-      res.status(200).json({
-        message: "Organization retrieved successfully",
-        organization,
-      });
-    } catch (error) {
-      res.status(404).json({
-        error: (error as Error).message,
-      });
-    }
-  };
-
-  loginTeacher = async(req: Request, res: Response): Promise<void> => {
+  loginTeacher = async (req: Request, res: Response): Promise<void> => {
     try {
       const { staffId, password } = req.body;
       const result = await this.authService.teacherLogin({ staffId, password });
@@ -152,6 +135,51 @@ class AuthController {
     }
   };
 
+  loginStudent = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { studentCode, password } = req.body;
+      const result = await this.authService.studentLogin({ studentCode, password });
+
+      res.cookie("authToken", result.token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        maxAge: 24 * 60 * 60 * 1000,
+        path: "/",
+      });
+
+      res.status(200).json({
+        message: "Login successful",
+        student: result.student,
+      });
+    } catch (error) {
+      res.status(401).json({
+        error: (error as Error).message,
+      });
+    }
+  };
+
+  changeTeacherPassword = async (
+    req: Request,
+    res: Response,
+  ): Promise<void> => {
+    try {
+      const { newPassword } = req.body;
+      const teacherId = req.user?.userId;
+      const updatedTeacher = await this.authService.ChangeTeacherPassword(
+        String(teacherId),
+        newPassword,
+      );
+      res.status(200).json({
+        message: "Password changed successfully",
+        teacher: updatedTeacher,
+      });
+    } catch (error) {
+      res.status(400).json({
+        error: (error as Error).message,
+      });
+    }
+  };
 }
 
 export default new AuthController(authService);

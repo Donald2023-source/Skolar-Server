@@ -12,11 +12,11 @@ router.post("/organization/forgot-password", authController.forgotPassword);
 router.post("/organization/reset-password", authController.resetPassword);
 router.post("/organization/logout", authController.logout);
 router.post("/teacher-login", authController.loginTeacher);
-router.get(
-  "/organization/me",
+router.patch(
+  "/teacher/change-password",
   authenticateToken,
-  requireRole("ORGANIZATION"),
-  authController.getOrganization,
+  authController.changeTeacherPassword,
 );
+router.post("/student-login", authController.loginStudent);
 
 export default router;

@@ -1,9 +1,5 @@
-
 import type { Request, Response } from "express";
-import {
-  addStudentSchema,
-  addManyStudentsSchema,
-} from "./student.schema";
+import { addStudentSchema, addManyStudentsSchema } from "./student.schema";
 import studentService from "./student.service";
 
 type StudentServiceType = typeof studentService;
@@ -38,9 +34,7 @@ class StudentController {
     try {
       const organizationId = req.user!.organizationId;
 
-      const students = await this.studentService.getAllStudents(
-        organizationId,
-      );
+      const students = await this.studentService.getAllStudents(organizationId);
 
       res.status(200).json({
         success: true,

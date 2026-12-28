@@ -10,10 +10,10 @@ class StudentService {
   private async createStudentWithTx(
     tx: Prisma.TransactionClient,
     data: AddStudentInputType,
-    organizationId: number,
+    organizationId: string,
     hashedPassword: string,
   ) {
-    const { firstName, lastName, email, entryClassId } = data;
+    const { firstName, lastName, email, gender, entryClassId } = data;
 
     // Verify that the class belongs to this organization.
     const schoolClass = await tx.schoolClass.findFirst({
@@ -59,6 +59,7 @@ class StudentService {
         firstName,
         lastName,
         email,
+        gender,
         password: hashedPassword,
         studentCode,
         year: admissionYear,
@@ -86,10 +87,10 @@ class StudentService {
     return student;
   }
 
-  // CREATE ONE STUDENT
+
   async createStudent(
     data: AddStudentInputType,
-    organizationId: number,
+    organizationId: string,
   ) {
     const defaultPassword = process.env.DEFAULT_PASSWORD;
 
@@ -103,14 +104,14 @@ class StudentService {
       return this.createStudentWithTx(
         tx,
         data,
-        organizationId,
+        String(organizationId),
         hashedPassword,
       );
     });
   }
 
   // GET ALL STUDENTS
-  async getAllStudents(organizationId: number) {
+  async getAllStudents(organizationId: string) {
     return prisma.student.findMany({
       where: {
         organizationId: organizationId.toString(),
@@ -189,7 +190,7 @@ class StudentService {
   // ADD MANY STUDENTS
   async addManyStudents(
     students: AddStudentInputType[],
-    organizationId: number,
+    organizationId: string,
   ) {
     if (students.length === 0) {
       throw new Error("Please provide at least one student");
@@ -210,7 +211,7 @@ class StudentService {
         const student = await this.createStudentWithTx(
           tx,
           studentData,
-          organizationId,
+          String(organizationId),
           hashedPassword,
         );
 

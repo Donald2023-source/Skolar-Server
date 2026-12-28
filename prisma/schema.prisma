@@ -25,9 +25,14 @@ model Organization {
 
   teachers           Teacher[]
   students           Student[]
+  subjects           Subject[]
+  schoolClasses      SchoolClass[]
+  academicSessions   AcademicSession[]
+
   studentIdSequences StudentIdSequence[]
   staffIdSequence    StaffIdSequence?
 }
+
 
 model Teacher {
   id        String @id @default(uuid()) @db.Uuid
@@ -35,12 +40,15 @@ model Teacher {
   lastName  String
   email     String @unique
   password  String
-  staffId String @unique
+  staffId   String @unique
 
   mustChangePassword Boolean @default(true)
-  gender Gender
+  gender              Gender
+
   organizationId String       @db.Uuid
-  organization   Organization @relation(fields: [organizationId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  classSubjects ClassSubject[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -48,10 +56,6 @@ model Teacher {
   @@index([organizationId])
 }
 
-enum Gender {
-  MALE
-  FEMALE
-}
 
 model Student {
   id        Int     @id @default(autoincrement())
@@ -63,12 +67,13 @@ model Student {
   studentCode String
   year        Int
   seqNumber   Int
-  gender     Gender
+
+  gender             Gender
   mustChangePassword Boolean  @default(true)
   admissionDate      DateTime @default(now())
 
   organizationId String       @db.Uuid
-  organization   Organization @relation(fields: [organizationId], references: [id])
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   entryClassId Int
   entryClass   SchoolClass @relation("EntryClass", fields: [entryClassId], references: [id])
@@ -87,24 +92,66 @@ model Student {
 
 model SchoolClass {
   id   Int    @id @default(autoincrement())
-  code String @unique
-  name String @unique
+  code String
+  name String
 
-  admittedStudents Student[]           @relation("EntryClass")
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  admittedStudents Student[] @relation("EntryClass")
   enrollments      StudentEnrollment[]
+  classSubjects    ClassSubject[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, code])
+  @@unique([organizationId, name])
+  @@index([organizationId])
 }
 
 
 model AcademicSession {
   id   Int    @id @default(autoincrement())
-  name String @unique
+  name String
 
   startDate DateTime?
   endDate   DateTime?
 
-  enrollments StudentEnrollment[]
+  isCurrent Boolean @default(false)
+
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  enrollments   StudentEnrollment[]
+  terms         AcademicTerm[]
+  classSubjects ClassSubject[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
 }
 
+
+
+model AcademicTerm {
+  id         Int    @id @default(autoincrement())
+  name       String
+  termNumber Int
+
+  academicSessionId Int
+  academicSession   AcademicSession @relation(fields: [academicSessionId], references: [id], onDelete: Cascade)
+
+  submissions ResultSubmission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([academicSessionId, termNumber])
+  @@index([academicSessionId])
+}
 
 model StudentEnrollment {
   id Int @id @default(autoincrement())
@@ -120,11 +167,111 @@ model StudentEnrollment {
 
   status EnrollmentStatus @default(ACTIVE)
 
+  results StudentResult[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([studentId, academicSessionId])
   @@index([classId, academicSessionId])
+  @@index([studentId])
+}
+
+
+model Subject {
+  id   Int    @id @default(autoincrement())
+  name String
+  code String
+
+  organizationId String       @db.Uuid
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  classSubjects ClassSubject[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([organizationId, name])
+  @@unique([organizationId, code])
+  @@index([organizationId])
+}
+
+
+model ClassSubject {
+  id Int @id @default(autoincrement())
+
+  classId   Int
+  subjectId Int
+  teacherId String @db.Uuid
+
+  academicSessionId Int
+
+  schoolClass     SchoolClass     @relation(fields: [classId], references: [id])
+  subject         Subject         @relation(fields: [subjectId], references: [id])
+  teacher         Teacher         @relation(fields: [teacherId], references: [id])
+  academicSession AcademicSession @relation(fields: [academicSessionId], references: [id])
+
+  submissions ResultSubmission[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([classId, subjectId, academicSessionId])
+  @@index([teacherId])
+  @@index([academicSessionId])
+}
+
+
+model ResultSubmission {
+  id Int @id @default(autoincrement())
+
+  classSubjectId Int
+  termId         Int
+
+  classSubject ClassSubject @relation(fields: [classSubjectId], references: [id])
+  term         AcademicTerm @relation(fields: [termId], references: [id])
+
+  status SubmissionStatus @default(DRAFT)
+
+  submittedAt DateTime?
+  reviewedAt  DateTime?
+  publishedAt DateTime?
+
+  remarks String?
+
+  results StudentResult[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([classSubjectId, termId])
+  @@index([status, termId])
+  @@index([classSubjectId])
+}
+
+
+
+model StudentResult {
+  id Int @id @default(autoincrement())
+
+  submissionId Int
+  enrollmentId Int
+
+  caScore    Float @default(0)
+  examScore  Float @default(0)
+  totalScore Float
+
+  grade  String?
+  remark String?
+
+  submission ResultSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  enrollment StudentEnrollment @relation(fields: [enrollmentId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([submissionId, enrollmentId])
+  @@index([enrollmentId])
 }
 
 model StudentIdSequence {
@@ -147,10 +294,22 @@ model StaffIdSequence {
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }
 
+enum Gender {
+  MALE
+  FEMALE
+}
 
 enum EnrollmentStatus {
   ACTIVE
   COMPLETED
   TRANSFERRED
   WITHDRAWN
+}
+
+enum SubmissionStatus {
+  DRAFT
+  SUBMITTED
+  RETURNED
+  APPROVED
+  PUBLISHED
 }

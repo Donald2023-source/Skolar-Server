@@ -222,25 +222,6 @@ class AuthService {
     };
   }
 
-  async getOrganizationProfile(organizationId: string) {
-    const organization = await prisma.organization.findUnique({
-      where: {
-        id: organizationId,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-      },
-    });
-
-    if (!organization) {
-      throw new Error("Organization not found");
-    }
-
-    return organization;
-  }
-
   async teacherLogin(data: TeacherLoginInputType) {
     const { staffId, password } = data;
 
@@ -271,6 +252,51 @@ class AuthService {
     );
 
     return { token, teacher };
+  }
+
+  async ChangeTeacherPassword(teacherId: string, newPassword: string) {
+    const hashedPassword = await hashPassword(newPassword);
+
+    const updatedTeacher = await prisma.teacher.update({
+      where: { id: teacherId },
+      data: {
+        password: hashedPassword,
+        mustChangePassword: false,
+      },
+    });
+    return updatedTeacher;
+  }
+
+  async studentLogin(data: { studentCode: string; password: string }) {
+    const { studentCode, password } = data;
+
+    const student = await prisma.student.findFirst({
+      where: { studentCode },
+    });
+
+    if (!student) {
+      throw new Error("Invalid student code or password.");
+    }
+
+    const isPasswordValid = await comparePasswords(password, student.password);
+
+    if (!isPasswordValid) {
+      throw new Error("Invalid student code or password.");
+    }
+    const token = jwt.sign(
+      {
+        userId: student.id,
+        organizationId: student.organizationId,
+        role: "STUDENT",
+      },
+      process.env.JWT_SECRET!,
+      {
+        expiresIn: "1d",
+        algorithm: "HS256",
+      },
+    );
+
+    return { token, student };
   }
 }
 
