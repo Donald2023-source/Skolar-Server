@@ -9,12 +9,13 @@ datasource db {
 }
 
 model Organization {
-   id String @id @default(uuid()) @db.Uuid
-  name      String
-  email     String   @unique
-  location  String
-  password  String
-  phone     String   @unique
+  id       String @id @default(uuid()) @db.Uuid
+  name     String
+  code     String @unique @db.VarChar(3)
+  email    String @unique
+  location String
+  password String
+  phone    String @unique
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -22,48 +23,51 @@ model Organization {
   resetPasswordToken   String?
   resetPasswordExpires DateTime?
 
-  teachers Teacher[]
-  students Student[]
-
-  staffIdSequence StaffIdSequence?
+  teachers           Teacher[]
+  students           Student[]
+  studentIdSequences StudentIdSequence[]
+  staffIdSequence    StaffIdSequence?
 }
 
 model Teacher {
   id        String @id @default(uuid()) @db.Uuid
   firstName String
   lastName  String
-  email     String   @unique
+  email     String @unique
   password  String
-  staffId   String
+  staffId String @unique
 
   mustChangePassword Boolean @default(true)
-
-  organizationId Int
+  gender Gender
+  organizationId String       @db.Uuid
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([organizationId, staffId])
   @@index([organizationId])
 }
 
+enum Gender {
+  MALE
+  FEMALE
+}
+
 model Student {
-  id        Int    @id @default(autoincrement())
+  id        Int     @id @default(autoincrement())
   firstName String
   lastName  String
-  email     String? @unique
+  email     String?
   password  String
 
-  studentCode String @unique
+  studentCode String
   year        Int
   seqNumber   Int
+  gender     Gender
+  mustChangePassword Boolean  @default(true)
+  admissionDate      DateTime @default(now())
 
-  mustChangePassword Boolean @default(true)
-
-  admissionDate DateTime @default(now())
-
-  organizationId Int
+  organizationId String       @db.Uuid
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   entryClassId Int
@@ -74,7 +78,8 @@ model Student {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([year, entryClassId, seqNumber])
+  @@unique([organizationId, studentCode])
+  @@unique([organizationId, year, seqNumber])
   @@index([organizationId])
   @@index([entryClassId])
 }
@@ -85,19 +90,21 @@ model SchoolClass {
   code String @unique
   name String @unique
 
-  admittedStudents Student[] @relation("EntryClass")
+  admittedStudents Student[]           @relation("EntryClass")
   enrollments      StudentEnrollment[]
 }
 
+
 model AcademicSession {
-  id        Int      @id @default(autoincrement())
-  name      String   @unique
+  id   Int    @id @default(autoincrement())
+  name String @unique
 
   startDate DateTime?
   endDate   DateTime?
 
   enrollments StudentEnrollment[]
 }
+
 
 model StudentEnrollment {
   id Int @id @default(autoincrement())
@@ -121,27 +128,29 @@ model StudentEnrollment {
 }
 
 model StudentIdSequence {
-  id        Int    @id @default(autoincrement())
-  prefix    String @default("SCH")
-  year      Int
-  classCode String
-  lastSeq   Int    @default(0)
+  id             Int    @id @default(autoincrement())
+  organizationId String @db.Uuid
+  admissionYear  Int
+  lastSeq        Int    @default(0)
 
-  @@unique([prefix, year, classCode])
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, admissionYear])
 }
+
+
+model StaffIdSequence {
+  id             Int    @id @default(autoincrement())
+  organizationId String @unique @db.Uuid
+  lastSequence   Int    @default(0)
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+}
+
 
 enum EnrollmentStatus {
   ACTIVE
   COMPLETED
   TRANSFERRED
   WITHDRAWN
-}
-
-
-model StaffIdSequence {
-  id             Int @id @default(autoincrement())
-  organizationId Int @unique
-  lastSequence   Int @default(0)
-
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 }

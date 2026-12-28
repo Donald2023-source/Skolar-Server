@@ -11,6 +11,7 @@ router.post("/organization/login", authController.loginOrganization);
 router.post("/organization/forgot-password", authController.forgotPassword);
 router.post("/organization/reset-password", authController.resetPassword);
 router.post("/organization/logout", authController.logout);
+router.post("/teacher-login", authController.loginTeacher);
 router.get(
   "/organization/me",
   authenticateToken,

@@ -33,4 +33,11 @@ router.delete(
   teacherController.deleteTeacher,
 );
 
+router.post(
+  "/add-many",
+  authenticateToken,
+  requireRole("ORGANIZATION"),
+  teacherController.addManyTeachers,
+);
+
 export default router;

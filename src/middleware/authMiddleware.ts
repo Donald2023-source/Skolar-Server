@@ -1,5 +1,6 @@
+
 import type { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
+import jwt, { type JwtPayload as DefaultJwtPayload } from "jsonwebtoken";
 
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -9,9 +10,9 @@ if (!JWT_SECRET) {
 
 export type UserRole = "ORGANIZATION" | "TEACHER" | "STUDENT";
 
-interface JwtPayload {
-  userId: number;
-  organizationId: number;
+interface JwtPayload extends DefaultJwtPayload {
+  userId: string;
+  organizationId: string;
   role: UserRole;
 }
 
@@ -24,7 +25,11 @@ declare global {
 }
 
 const isUserRole = (role: unknown): role is UserRole => {
-  return role === "ORGANIZATION" || role === "TEACHER" || role === "STUDENT";
+  return (
+    role === "ORGANIZATION" ||
+    role === "TEACHER" ||
+    role === "STUDENT"
+  );
 };
 
 export const authenticateToken = (
@@ -47,8 +52,8 @@ export const authenticateToken = (
 
     if (
       typeof decoded === "string" ||
-      typeof decoded.userId !== "number" ||
-      typeof decoded.organizationId !== "number" ||
+      typeof decoded.userId !== "string" ||
+      typeof decoded.organizationId !== "string" ||
       !isUserRole(decoded.role)
     ) {
       return res.status(401).json({

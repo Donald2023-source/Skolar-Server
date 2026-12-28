@@ -114,7 +114,7 @@ class AuthController {
       const organizationId = req.user!.organizationId;
 
       const organization =
-        await this.authService.getOrganizationProfile(organizationId);
+        await this.authService.getOrganizationProfile(String(organizationId));
       console.log("Organization profile retrieved:", organization);
 
       res.status(200).json({

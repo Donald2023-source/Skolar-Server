@@ -1,4 +1,4 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import * as crypto from "crypto";
 
 const prisma = new PrismaClient();
@@ -14,6 +14,7 @@ import sendMail from "../../services/SendMail";
 import { passwordResetTemplate } from "../../utils/password-reset.template";
 import bcrypt from "bcrypt";
 
+import { generateOrganizationCode } from "../../utils/generateOrganizationCode";
 const JWT_SECRET = process.env.JWT_SECRET;
 
 if (!JWT_SECRET) {
@@ -24,7 +25,7 @@ class AuthService {
   async registerOrganization(data: OrganizationRegInputType) {
     const { name, location, email, phone, password } = data;
 
-    const existing = await prisma.organization.findFirst({
+    const existing = await prisma.organization.findUnique({
       where: { email },
     });
 
@@ -34,22 +35,45 @@ class AuthService {
 
     const hashedPassword = await hashPassword(password);
 
-    const org = await prisma.organization.create({
-      data: {
-        name,
-        location,
-        email,
-        phone,
-        password: hashedPassword,
-      },
-      select: {
-        id: true,
-        name: true,
-        location: true,
-        email: true,
-        phone: true,
-      },
-    });
+    let org;
+
+    while (!org) {
+      const code = generateOrganizationCode();
+
+      try {
+        org = await prisma.organization.create({
+          data: {
+            name,
+            code,
+            location,
+            email,
+            phone,
+            password: hashedPassword,
+          },
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            location: true,
+            email: true,
+            phone: true,
+          },
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        ) {
+          const target = error.meta?.target;
+
+          if (Array.isArray(target) && target.includes("code")) {
+            continue;
+          }
+        }
+
+        throw error;
+      }
+    }
 
     const token = jwt.sign(
       {
@@ -198,7 +222,7 @@ class AuthService {
     };
   }
 
-  async getOrganizationProfile(organizationId: number) {
+  async getOrganizationProfile(organizationId: string) {
     const organization = await prisma.organization.findUnique({
       where: {
         id: organizationId,
@@ -246,7 +270,6 @@ class AuthService {
       },
     );
 
-    
     return { token, teacher };
   }
 }

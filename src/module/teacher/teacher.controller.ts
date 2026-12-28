@@ -10,7 +10,7 @@ class TeacherController {
     try {
       const data = addTeacherSchema.parse(req.body);
 
-      const organizationId = req.user!.organizationId;
+      const organizationId = String(req.user!.organizationId);
 
       const teacher = await this.teacherService.createTeacher(
         data,
@@ -59,7 +59,7 @@ class TeacherController {
   getTeacherById = async (req: Request, res: Response): Promise<void> => {
     try {
       const { teacherId } = req.params;
-      const organizationId = req.user!.organizationId;
+      const organizationId = String(req.user!.organizationId);
 
       if (!organizationId) {
         res.status(400).json({
@@ -70,7 +70,7 @@ class TeacherController {
       }
 
       const teacher = await this.teacherService.getTeacherById(
-        Number(teacherId),
+        teacherId,
         organizationId,
       );
       res.status(200).json({
@@ -89,7 +89,7 @@ class TeacherController {
   deleteTeacher = async (req: Request, res: Response): Promise<void> => {
     try {
       const { teacherId } = req.params;
-      const organizationId = req.user!.organizationId;
+      const organizationId = String(req.user!.organizationId);
 
       if (!organizationId) {
         res.status(400).json({
@@ -99,7 +99,7 @@ class TeacherController {
         return;
       }
       const deletedTeacher = await this.teacherService.deleteTeacher(
-        Number(teacherId),
+        teacherId,
         organizationId,
       );
       res.status(200).json({
@@ -111,6 +111,36 @@ class TeacherController {
       res.status(400).json({
         success: false,
         message: error.message || "Failed to delete teacher",
+      });
+    }
+  };
+
+  addManyTeachers = async (req: Request, res: Response): Promise<void> => {
+    try {
+      const { teachers } = req.body;
+      const organizationId = String(req.user!.organizationId);
+
+      if (!organizationId) {
+        res.status(400).json({
+          success: false,
+          message: "Organization ID is required",
+        });
+        return;
+      }
+
+      const createdTeachers = await this.teacherService.addManyTeachers(
+        teachers,
+        organizationId,
+      );
+      res.status(201).json({
+        success: true,
+        message: "Teachers created successfully.",
+        data: createdTeachers,
+      });
+    } catch (error: any) {
+      res.status(400).json({
+        success: false,
+        message: error.message || "Failed to create teachers",
       });
     }
   };
