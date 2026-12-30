@@ -1,4 +1,3 @@
-
 import { PrismaClient, Prisma } from "@prisma/client";
 import { AddStudentInputType } from "./student.schema";
 import { generateStudentId } from "../../utils/generateStudentId";
@@ -13,9 +12,8 @@ class StudentService {
     organizationId: string,
     hashedPassword: string,
   ) {
-    const { firstName, lastName, email, gender, entryClassId } = data;
+    const { fullName, gender, entryClassId, admissionYear } = data;
 
-    // Verify that the class belongs to this organization.
     const schoolClass = await tx.schoolClass.findFirst({
       where: {
         id: entryClassId,
@@ -27,9 +25,6 @@ class StudentService {
       throw new Error("Class not found in this organization");
     }
 
-    const admissionYear = new Date().getFullYear();
-
-    // Get or increment the organization's admission sequence.
     const sequence = await tx.studentIdSequence.upsert({
       where: {
         organizationId_admissionYear: {
@@ -49,16 +44,11 @@ class StudentService {
       },
     });
 
-    const studentCode = generateStudentId(
-      sequence.lastSeq,
-      admissionYear,
-    );
+    const studentCode = generateStudentId(sequence.lastSeq, admissionYear);
 
     const student = await tx.student.create({
       data: {
-        firstName,
-        lastName,
-        email,
+        fullName,
         gender,
         password: hashedPassword,
         studentCode,
@@ -70,8 +60,7 @@ class StudentService {
       },
       select: {
         id: true,
-        firstName: true,
-        lastName: true,
+        fullName: true,
         email: true,
         studentCode: true,
         year: true,
@@ -87,11 +76,7 @@ class StudentService {
     return student;
   }
 
-
-  async createStudent(
-    data: AddStudentInputType,
-    organizationId: string,
-  ) {
+  async createStudent(data: AddStudentInputType, organizationId: string) {
     const defaultPassword = process.env.DEFAULT_PASSWORD;
 
     if (!defaultPassword) {
@@ -135,10 +120,7 @@ class StudentService {
   }
 
   // GET ONE STUDENT
-  async getStudentById(
-    studentId: number,
-    organizationId: string,
-  ) {
+  async getStudentById(studentId: number, organizationId: string) {
     const student = await prisma.student.findFirst({
       where: {
         id: studentId,
@@ -146,8 +128,7 @@ class StudentService {
       },
       select: {
         id: true,
-        firstName: true,
-        lastName: true,
+        fullName:true,
         email: true,
         studentCode: true,
         year: true,
@@ -167,10 +148,7 @@ class StudentService {
   }
 
   // DELETE STUDENT
-  async deleteStudent(
-    studentId: number,
-    organizationId: string,
-  ) {
+  async deleteStudent(studentId: number, organizationId: string) {
     const result = await prisma.student.deleteMany({
       where: {
         id: studentId,

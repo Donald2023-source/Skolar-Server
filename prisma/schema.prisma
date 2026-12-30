@@ -59,8 +59,7 @@ model Teacher {
 
 model Student {
   id        Int     @id @default(autoincrement())
-  firstName String
-  lastName  String
+  fullName String
   email     String?
   password  String
 
@@ -92,7 +91,6 @@ model Student {
 
 model SchoolClass {
   id   Int    @id @default(autoincrement())
-  code String
   name String
 
   organizationId String       @db.Uuid
@@ -105,7 +103,6 @@ model SchoolClass {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([organizationId, code])
   @@unique([organizationId, name])
   @@index([organizationId])
 }

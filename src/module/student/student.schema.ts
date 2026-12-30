@@ -1,10 +1,11 @@
 import { z } from "zod";
 
 export const addStudentSchema = z.object({
-  firstName: z.string().min(2, "First name is required"),
-  lastName: z.string().min(2, "Last name is required"),
+  fullName: z.string().min(2, "Full name is required"),
+
   email: z.string().email("Invalid email address").optional(),
   entryClassId: z.number().int().positive(),
+  admissionYear: z.number().min(2, "Admission year is required"),
   gender: z.enum(["MALE", "FEMALE"], {
     error: "Gender must be either 'MALE' or 'FEMALE'",
   }),
